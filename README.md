@@ -55,7 +55,7 @@ Defender portal access alone does not grant the required Azure permissions. Upda
 
 - **Target total retention:** defaults to 365 days. Total retention includes analytics retention; it is not an additional 365 days. Input accepts 30-4,383 whole days, subject to table-specific service restrictions.
 - **Volume observation window:** choose 7, 30, or 90 full UTC days; the default is 30.
-- **Storage pricing:** choose USD or EUR and enter your Lake storage rate per billed GB-month. Use a dot decimal, such as `0.03`.
+- **Storage pricing:** choose USD or EUR. The Lake storage rate starts at an indicative default of `0.03` USD or `0.027` EUR per billed GB-month; see [Indicative default rates](#indicative-default-rates). Check the price for your workspace region and agreement and overwrite it. Use a dot decimal, such as `0.03`.
 - **Recent activity:** defaults to 7 days, with 1-, 7-, 30-, and 90-day options.
 - **Detailed guidance:** select **Show** to see additional help and the **Version information** table. Public release history starts at 1.0.
 
@@ -116,7 +116,20 @@ These are steady-state estimates, not the next invoice. Additional retained data
 
 The summary adds only tables with valid estimates. If some selected tables cannot be estimated, it displays a **PARTIAL SUBTOTAL**, with **With cost estimate** and **Without estimate** counts. Spend and observed volume cover only the estimated tables, not the whole selection; check the per-table reasons for exclusions. If none can be estimated, the summary's monetary and volume fields remain blank. When all selected tables can be estimated, the summary includes all of them.
 
-USD/EUR selects the denomination of the rate and results; it does not convert prices. Enter the matching rate when changing currency. Displayed decimal separators follow your portal's regional format, with 2-4 decimal places.
+USD/EUR selects the denomination of the rate and results; it does not convert prices. Changing the currency loads that currency's indicative default rate; overwrite it with your own price. Displayed decimal separators follow your portal's regional format, with 2-4 decimal places.
+
+#### Indicative default rates
+
+The rate fields start with indicative defaults so that a forecast appears straight away. They are rounded up from historical Microsoft pay-as-you-go list prices for the Microsoft Sentinel data lake, so they're at or above the list price in most regions:
+
+| Rate | USD | EUR | Used in |
+|------|----:|----:|---------|
+| Data Lake storage (per billed GB-month) | 0.03 | 0.027 | **Costs** and **XDR tables** |
+| Data Lake ingestion (per GB) | 0.075 | 0.07 | **XDR tables**, Data Lake tier |
+| Data processing (per GB) | 0.15 | 0.14 | **XDR tables**, Data Lake tier |
+
+> [!IMPORTANT]
+> Prices differ by region, currency, and agreement, and they change over time. Check the [Microsoft Sentinel pricing page](https://azure.microsoft.com/pricing/details/microsoft-sentinel/) for your workspace region, or your agreement, and overwrite the defaults before you use an estimate for budgeting. The defaults are planning aids, not a price quote.
 
 ### Verify: current settings and supporting activity
 
@@ -166,7 +179,7 @@ The **XDR tables** view lists the Advanced Hunting tables from Microsoft's publi
 
 There is no `Usage` table in Advanced Hunting, so the estimate uses record counts:
 
-1. Select tables in the status grid, choose the window (1, 7, or 14 full UTC days), the size method, the destination tier, and your rates.
+1. Select tables in the status grid, choose the window (1, 7, or 14 full UTC days), the size method, and the destination tier, and check the rates. Data Lake tier rates start at the [indicative defaults](#indicative-default-rates); the Analytics tier has no ingestion default, so enter your own price.
 2. Choose **Run Advanced Hunting estimate**. The workbook generates one count query per selected table from a fixed allow-list and runs them in Advanced Hunting with `union isfuzzy=true`, so a table that Advanced Hunting can't resolve is reported per row instead of failing the whole query.
 3. Bytes per record are either **measured** with `estimate_data_size(*)` over up to 1,000 rows from the last full UTC day, or **assumed** to be 1,000 bytes, the figure in Microsoft's [Advanced Hunting capacity-estimate query](https://learn.microsoft.com/defender-xdr/streaming-api-event-hub#estimating-initial-event-hub-capacity).
 
@@ -177,7 +190,10 @@ There is no `Usage` table in Advanced Hunting, so the estimate uses record count
 | **Lake storage** | Est. GB/day × lake days ÷ 6 × storage rate. Data Lake tier: lake days = target total retention. Analytics tier: target minus the analytics retention you enter. |
 | **Total** | Ingestion + processing + Lake storage, as a steady-state monthly amount. |
 
-The bottom row is **TOTAL** when every selected table has a cost estimate, and **PARTIAL SUBTOTAL** otherwise, with cost and volume counts. **VOLUME ONLY** rows have a volume estimate but no cost because a rate is missing or invalid.
+The results appear in two grids, like on **Costs**:
+
+- **Monthly XDR Data Lake cost - estimated tables** is the summary: the number of selected tables with and without an estimate, the total estimated GB per day and per month, and the monthly ingestion + processing, Lake storage, and total cost. Its status is **ESTIMATED** when every selected table has an estimate, and **PARTIAL SUBTOTAL** when some don't; the totals then cover only the estimated tables. **VOLUME ONLY** means volumes are available but a rate is missing or invalid.
+- **Advanced Hunting volume and monthly cost by table** shows each selected table, its estimate, and the reason when it can't be estimated.
 
 The components follow Microsoft's [ISOC retention pricing](https://learn.microsoft.com/azure/sentinel/manage-table-tiers-retention-isoc#retention-pricing): the Data Lake tier combines ingestion, processing, and storage charges, with storage billed at 6:1 compression. Treat the result as planning input, not a quote. `estimate_data_size()` approximates data size, and Microsoft notes that streamed volume can exceed it. Compare with the retention price Defender shows in **Manage table** before you save.
 
@@ -200,13 +216,14 @@ The components follow Microsoft's [ISOC retention pricing](https://learn.microso
 | **PARTIAL SUBTOTAL** | The summary includes only tables with valid estimates. Check **Without estimate** and the per-table reasons before treating it as the cost of the full selection. |
 | **NO ESTIMATE** in the summary, or blank summary spend | No selected table has a valid estimate. Check the storage rate, query permissions, observation window, and `Usage` coverage. Missing data is not zero usage. |
 | Unexpected currency or decimal formatting | Enter the rate with a dot decimal. Match the rate to the selected currency; no exchange-rate conversion is performed. Output uses your regional format. |
+| Rate changed back to a default | Changing the currency (or, on **XDR tables**, the tier) loads that selection's indicative default. Enter your own rate again after changing it. |
 | No recent activity | Events can take 3-20 minutes to appear. Check the lookback and Activity Log permissions; activity access is independent of table-settings access. |
 | Incomplete activity history | Only the first API page is displayed. A warning indicates more history is available; shorten the lookback or open Azure Activity Log. |
 | Some tables did not change | A batch can partially succeed. Investigate the failed or missing results, then refresh and retry only the tables that still need an update. There is no automatic retry or rollback. |
 | XDR table **SKIPPED** in **Tables**, or **NO ESTIMATE** in **Costs** | **Tables** skips XDR tables without workspace `Usage` in the last 3 days; **Costs** can't estimate tables without `Usage` in its window. Use the **XDR tables** view and Defender **Tables**. A streamed but quiet table is treated the same way; change it in Defender. |
 | XDR estimate: unsupported query type or data source | Advanced Hunting in workbooks works only in the Defender portal of an eligible (ISOC) tenant. Open the workbook in Defender, or use the retention price in Defender **Manage table**. The rest of the workbook is unaffected. |
 | XDR estimate: access denied, or a workload returns nothing | Workbook access doesn't grant data access. Request Advanced Hunting read access to the workload through Unified RBAC. |
-| XDR estimate: quota, CPU, or timeout error | Advanced Hunting enforces per-query and per-tenant limits. Use the 1-day window or the 1,000-byte assumption, select fewer tables, or try later. |
+| XDR estimate: quota, CPU, or timeout error | Advanced Hunting enforces per-query and per-tenant limits, and the summary and per-table grids each run the estimate. Use the 1-day window or the 1,000-byte assumption, select fewer tables, or try later. |
 | XDR estimate: error naming one table or column | A preview table, schema change, or workload not deployed. Deselect that table and run again. |
 | **NO ESTIMATE: not returned by Advanced Hunting** | Advanced Hunting didn't resolve the table, for example because the workload isn't licensed or you lack access. Expected for workloads you don't use. |
 | **STREAMED** in the workbook, but Defender shows the XDR default tier | Streaming stopped within the last 3 days. Trust Defender **Tables**; the status changes when recent `Usage` stops. |
@@ -216,7 +233,7 @@ The components follow Microsoft's [ISOC retention pricing](https://learn.microso
 
 **Forecast limitations:** the model assumes future volume follows the observed daily average. It does not measure physical Lake occupancy and excludes ingestion, processing, queries, analytics storage, tax, and changes to discounts. Increasing retention does not restore deleted data or backfill data from before Lake onboarding.
 
-**XDR estimate limitations:** record counts come from Advanced Hunting, which keeps 30 days of data (90 days for supported tables in ISOC); sizes are estimates, not billed volume. ISOC included retention, ISOC analytics retention charges beyond 180 days, commitment tiers, tax, and query costs aren't modeled. The table list reflects Microsoft's documentation at release; new or renamed Advanced Hunting tables need a workbook update.
+**XDR estimate limitations:** record counts come from Advanced Hunting, which keeps 30 days of data (90 days for supported tables in ISOC); sizes are estimates, not billed volume. ISOC included retention, ISOC analytics retention charges beyond 180 days, commitment tiers, tax, and query costs aren't modeled, and the default rates are indicative. The table list reflects Microsoft's documentation at release; new or renamed Advanced Hunting tables need a workbook update.
 
 For issues, include the workbook version, relevant status/error, and sanitized reproduction steps in [GitHub Issues](https://github.com/mathijsvermaat/Sentinel-Table-Retention-Workbook/issues). Do not share access tokens, cookies, credentials, or an unredacted browser HAR.
 
@@ -281,7 +298,7 @@ The XDR status grid joins a fixed table list with `Usage` from the last 30 days.
  | extend TableName='DeviceEvents')
 ```
 
-`CallActivityEvents` uses `ActivityTimestamp`, its event-time column in Advanced Hunting. The **measured** method adds a second leg per table that takes up to 1,000 rows from the last full UTC day and sums `estimate_data_size(*)`. The estimate grid runs `union isfuzzy=true` over the legs plus a typed zero-row placeholder leg, so tables Advanced Hunting can't resolve are reported per row instead of failing the query. The grid uses the workbook's Advanced Hunting data source (`queryType: advancedHunting`) and never writes.
+`CallActivityEvents` uses `ActivityTimestamp`, its event-time column in Advanced Hunting. The **measured** method adds a second leg per table that takes up to 1,000 rows from the last full UTC day and sums `estimate_data_size(*)`. The summary and per-table grids run `union isfuzzy=true` over the legs plus a typed zero-row placeholder leg, so tables Advanced Hunting can't resolve are reported per row instead of failing the query. Both grids share the same per-table calculation, so the summary always equals the sum of the estimated rows. They use the workbook's Advanced Hunting data source (`queryType: advancedHunting`) and never write.
 
 ```text
 Est. GB/day = records in window / window days x bytes per record / 10^9
